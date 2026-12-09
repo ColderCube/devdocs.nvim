@@ -1,14 +1,9 @@
 local config = require("devdocs.config")
+local path = require("devdocs.path")
 
 local M = {}
 
 M.DATA_FORMAT_VERSION = 1
-
-local function hex_encode(str)
-  return (str:gsub("([^%w%-_%.~])", function(c)
-    return string.format("%%%02X", string.byte(c))
-  end))
-end
 
 local function write_file(path, data)
   local fd, err = vim.uv.fs_open(path, "w", 420) -- 0644
@@ -42,8 +37,8 @@ local function http_get(url)
 end
 
 function M.page_filename(page_path)
-  local file_part = page_path:match("^([^#]*)") or page_path
-  return hex_encode(file_part .. ".html")
+  local file_part = path.file(page_path)
+  return path.hex_encode(file_part .. ".html")
 end
 
 function M.available_docs()
