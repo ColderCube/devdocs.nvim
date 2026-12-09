@@ -14,13 +14,42 @@ M.defaults = {
   cdn_url = "https://documents.devdocs.io",
   separator = " » ",
   fontify_code_blocks = true,
+  window_select = false,
   http_get = default_http_get,
+  keymaps = {
+    follow_link = { "<CR>", "<C-]>" },
+    open_external = "gx",
+    go_back = { "<C-t>", "<BS>" },
+    go_forward = "<S-BS>",
+    next_link = "<Tab>",
+    prev_link = "<S-Tab>",
+    next_section = "]]",
+    prev_section = "[[",
+    next_entry = "]e",
+    prev_entry = "[e",
+    next_page = "]p",
+    prev_page = "[p",
+    first_page = "[P",
+    last_page = "]P",
+    outline = "gO",
+    goto_target = "g.",
+    copy_url = "gy",
+    lookup = "gs",
+    goto_page = "gp",
+    peruse = "gd",
+    close = "q",
+  },
 }
 
 M.values = vim.deepcopy(M.defaults)
 
 function M.setup(opts)
-  M.values = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts or {})
+  opts = opts or {}
+  local merged = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts)
+  if opts.keymaps == false then
+    merged.keymaps = false
+  end
+  M.values = merged
   return M.values
 end
 

@@ -3,6 +3,8 @@ if vim.g.loaded_devdocs then
 end
 vim.g.loaded_devdocs = 1
 
+vim.api.nvim_set_hl(0, "DevdocsCodeBlock", { default = true, link = "NormalFloat" })
+
 vim.api.nvim_create_user_command("DevdocsInstall", function(opts)
   require("devdocs").install(opts.args ~= "" and opts.args or nil)
 end, {
@@ -14,4 +16,30 @@ vim.api.nvim_create_user_command("DevdocsLookup", function()
   require("devdocs").lookup()
 end, {
   desc = "Look up a DevDocs documentation entry",
+})
+
+vim.api.nvim_create_user_command("DevdocsPeruse", function(opts)
+  require("devdocs").peruse(opts.args ~= "" and opts.args or nil)
+end, {
+  nargs = "?",
+  desc = "Browse a DevDocs document starting from its first page",
+})
+
+vim.api.nvim_create_user_command("DevdocsOpen", function(opts)
+  local parts = vim.split(opts.args, "%s+", { trimempty = true })
+  if #parts < 2 then
+    vim.notify("Usage: :DevdocsOpen <slug> <path>", vim.log.levels.ERROR)
+    return
+  end
+  require("devdocs").open(parts[1], parts[2])
+end, {
+  nargs = "+",
+  desc = "Open a specific DevDocs slug and page path",
+})
+
+vim.api.nvim_create_user_command("DevdocsSearch", function(opts)
+  require("devdocs").search(opts.args ~= "" and opts.args or nil)
+end, {
+  nargs = "?",
+  desc = "Search DevDocs on the web",
 })
