@@ -1,0 +1,16 @@
+describe("test runner", function()
+  it("verifies deep equality and catches mismatches", function()
+    T.assert.eq({ a = 1, b = { 2, 3 } }, { a = 1, b = { 2, 3 } })
+    T.assert.throws(function()
+      T.assert.eq({ a = 1 }, { a = 2 })
+    end, "assertion failed")
+  end)
+
+  it("verifies throws catches non-throwing functions", function()
+    T.assert.throws(function()
+      T.assert.throws(function()
+        return 42
+      end)
+    end, "expected function to throw")
+  end)
+end)
