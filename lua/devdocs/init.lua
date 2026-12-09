@@ -1,6 +1,9 @@
+local bookmarks = require("devdocs.bookmarks")
 local config = require("devdocs.config")
 local index = require("devdocs.index")
 local path = require("devdocs.path")
+local pickers = require("devdocs.pickers")
+local render = require("devdocs.render")
 local store = require("devdocs.store")
 local viewer = require("devdocs.viewer")
 
@@ -128,6 +131,18 @@ function M.search(query)
   return url
 end
 
+function M.install_async(slug, cb)
+  return store.install_async(slug, cb)
+end
+
+function M.render_html(html, opts)
+  return render.render_html(html, opts)
+end
+
+function M.bookmarks()
+  return bookmarks
+end
+
 function M.entries(docs)
   docs = docs or store.installed_docs()
   return index.entries(docs)
@@ -145,12 +160,7 @@ function M.lookup(opts)
 
   local function run_for_docs(docs)
     local entries = index.entries(docs)
-    vim.ui.select(entries, {
-      prompt = "DevDocs lookup:",
-      format_item = function(item)
-        return string.format("%s  (%s)", item.display, item.annotation)
-      end,
-    }, function(choice)
+    pickers.pick_entries(entries, { prompt = "DevDocs lookup:" }, function(choice)
       if choice then
         viewer.render(choice)
       end

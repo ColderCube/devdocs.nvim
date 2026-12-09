@@ -40,4 +40,11 @@ function M.render_html_to_buf(buf, html, opts)
   return M.apply_to_buf(buf, result)
 end
 
+function M.render_entry_to_buf(buf, entry, opts)
+  opts = vim.tbl_extend("force", { doc = entry.doc }, opts or {})
+  local store = require("devdocs.store")
+  local html = store.read_page(entry.doc.slug, entry.path)
+  return M.render_html_to_buf(buf, html, opts)
+end
+
 return M

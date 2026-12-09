@@ -28,6 +28,7 @@ M.defaults = {
   separator = " » ",
   fontify_code_blocks = true,
   window_select = false,
+  picker = "auto",
   rendering_functions = {},
   http_get = default_http_get,
   http_get_async = nil, -- nil = use default_http_get_async (or wrap custom http_get)
