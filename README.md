@@ -9,6 +9,87 @@ An offline [DevDocs.io](https://devdocs.io) documentation browser for Neovim 0.1
 - **Idiomatic Neovim navigation**: Preserves all core Vim motions (`h/j/k/l`, `w/b/e`, `/`, `n/N`, `gg/G`, `y`, `v`) while providing `:help` / `:Man`-style bindings for links, history, headings, and pagination.
 - **Universal pickers + Library API**: Works out of the box with `vim.ui.select`, auto-detects `snacks.picker`, `fzf-lua`, and `telescope.nvim` (with live rendered previews), and exposes a clean `require("devdocs")` Lua API.
 
+## Requirements
+
+- Neovim `>= 0.12`
+- `curl` (for downloading documentation sets)
+- Optional: Tree-sitter parsers for `html` and the languages you read (falls back gracefully to a built-in pure-Lua HTML parser and plain code blocks if not installed)
+- Optional: `snacks.nvim`, `fzf-lua`, or `telescope.nvim` (auto-detected; defaults to built-in `vim.ui.select`)
+
+## Installation
+
+### `vim.pack` (Neovim 0.12+ built-in)
+
+```lua
+vim.pack.add({
+  "https://github.com/ColderCube/devdocs.nvim",
+})
+
+require("devdocs").setup({
+  -- optional configuration
+})
+```
+
+### `lazy.nvim`
+
+```lua
+{
+  "ColderCube/devdocs.nvim",
+  cmd = {
+    "DevdocsInstall",
+    "DevdocsDelete",
+    "DevdocsUpdateAll",
+    "DevdocsLookup",
+    "DevdocsPeruse",
+    "DevdocsOpen",
+    "DevdocsBookmark",
+    "DevdocsSearch",
+  },
+  opts = {
+    -- picker = "auto", -- "auto" | "select" | "snacks" | "fzf-lua" | "telescope"
+  },
+}
+```
+
+### `mini.deps`
+
+```lua
+MiniDeps.add("ColderCube/devdocs.nvim")
+require("devdocs").setup()
+```
+
+### `packer.nvim`
+
+```lua
+use({
+  "ColderCube/devdocs.nvim",
+  config = function()
+    require("devdocs").setup()
+  end,
+})
+```
+
+### `vim-plug`
+
+```vim
+Plug 'ColderCube/devdocs.nvim'
+```
+
+Then in your config:
+
+```lua
+require("devdocs").setup()
+```
+
+### `paq-nvim`
+
+```lua
+require("paq")({
+  "ColderCube/devdocs.nvim",
+})
+require("devdocs").setup()
+```
+
 ## Commands
 
 | Command | Description |
