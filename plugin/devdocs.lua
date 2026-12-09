@@ -25,10 +25,12 @@ end, {
   desc = "Update all outdated DevDocs documentation sets",
 })
 
-vim.api.nvim_create_user_command("DevdocsLookup", function()
-  require("devdocs").lookup()
+vim.api.nvim_create_user_command("DevdocsLookup", function(opts)
+  require("devdocs").lookup({ ask_docs = opts.bang, query = opts.args ~= "" and opts.args or nil })
 end, {
-  desc = "Look up a DevDocs documentation entry",
+  bang = true,
+  nargs = "?",
+  desc = "Look up a DevDocs documentation entry (! to choose docset)",
 })
 
 vim.api.nvim_create_user_command("DevdocsPeruse", function(opts)

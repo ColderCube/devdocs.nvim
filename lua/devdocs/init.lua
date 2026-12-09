@@ -1,4 +1,5 @@
 local config = require("devdocs.config")
+local index = require("devdocs.index")
 local path = require("devdocs.path")
 local store = require("devdocs.store")
 local viewer = require("devdocs.viewer")
@@ -127,40 +128,54 @@ function M.search(query)
   return url
 end
 
-function M.lookup()
-  local docs = store.installed_docs()
-  if #docs == 0 then
+function M.entries(docs)
+  docs = docs or store.installed_docs()
+  return index.entries(docs)
+end
+
+function M.lookup(opts)
+  opts = opts or {}
+  local installed = store.installed_docs()
+  if #installed == 0 then
     vim.notify("No DevDocs documents installed. Run :DevdocsInstall first.", vim.log.levels.WARN)
     return
   end
 
-  local entries = {}
-  for _, doc in ipairs(docs) do
-    local idx = store.read_index(doc.slug)
-    for _, entry in ipairs(idx.entries or {}) do
-      table.insert(entries, {
-        name = entry.name,
-        path = entry.path,
-        type = entry.type,
-        doc = doc,
-      })
-    end
+  local src_buf = vim.api.nvim_get_current_buf()
+
+  local function run_for_docs(docs)
+    local entries = index.entries(docs)
+    vim.ui.select(entries, {
+      prompt = "DevDocs lookup:",
+      format_item = function(item)
+        return string.format("%s  (%s)", item.display, item.annotation)
+      end,
+    }, function(choice)
+      if choice then
+        viewer.render(choice)
+      end
+    end)
   end
 
-  vim.ui.select(entries, {
-    prompt = "DevDocs lookup:",
-    format_item = function(item)
-      local title = item.doc.name or item.doc.slug
-      if item.type and item.type ~= "" then
-        return string.format("%s  (%s%s%s)", item.name, title, config.get().separator, item.type)
+  if opts.ask_docs then
+    vim.ui.select(installed, {
+      prompt = "Document for this buffer:",
+      format_item = function(doc)
+        return doc.slug
+      end,
+    }, function(choice)
+      if choice then
+        if vim.api.nvim_buf_is_valid(src_buf) then
+          vim.b[src_buf].devdocs_current_docs = { choice.slug }
+        end
+        run_for_docs({ choice })
       end
-      return string.format("%s  (%s)", item.name, title)
-    end,
-  }, function(choice)
-    if choice then
-      viewer.render(choice)
-    end
-  end)
+    end)
+    return
+  end
+
+  local docs = config.resolve_docs(src_buf, installed)
+  run_for_docs(docs)
 end
 
 return M

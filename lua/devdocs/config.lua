@@ -30,6 +30,13 @@ M.defaults = {
   window_select = false,
   http_get = default_http_get,
   http_get_async = nil, -- nil = use default_http_get_async (or wrap custom http_get)
+  filetype_map = {
+    sh = { "bash" },
+    zsh = { "bash" },
+    typescriptreact = { "typescript", "react" },
+    javascriptreact = { "javascript", "react" },
+    cpp = { "cpp" },
+  },
   keymaps = {
     follow_link = { "<CR>", "<C-]>" },
     open_external = "gx",
@@ -69,6 +76,57 @@ end
 
 function M.get()
   return M.values
+end
+
+local function match_target_slugs(targets, installed)
+  local matched = {}
+  local seen = {}
+  for _, t in ipairs(targets) do
+    for _, doc in ipairs(installed) do
+      local slug = doc.slug
+      if not seen[slug] and (slug == t or vim.startswith(slug, t .. "~")) then
+        seen[slug] = true
+        table.insert(matched, doc)
+      end
+    end
+  end
+  return matched
+end
+
+function M.resolve_docs(buf, installed)
+  installed = installed or {}
+  if #installed == 0 then
+    return {}
+  end
+
+  buf = buf or vim.api.nvim_get_current_buf()
+  local cur = vim.b[buf].devdocs_current_docs
+  if cur then
+    local list = type(cur) == "table" and cur or { cur }
+    local matched = match_target_slugs(list, installed)
+    if #matched > 0 then
+      return matched
+    end
+  end
+
+  local ft = vim.bo[buf].filetype
+  if ft and ft ~= "" and ft ~= "devdocs" then
+    local mapped = (M.values.filetype_map or {})[ft]
+    if mapped then
+      local list = type(mapped) == "table" and mapped or { mapped }
+      local matched = match_target_slugs(list, installed)
+      if #matched > 0 then
+        return matched
+      end
+    end
+
+    local auto = match_target_slugs({ ft }, installed)
+    if #auto > 0 then
+      return auto
+    end
+  end
+
+  return installed
 end
 
 return M
