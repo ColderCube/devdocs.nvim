@@ -58,3 +58,20 @@ end, {
   nargs = "?",
   desc = "Search DevDocs on the web",
 })
+
+vim.api.nvim_create_user_command("DevdocsBookmark", function(opts)
+  if opts.bang then
+    local cur = require("devdocs.viewer").current_entry()
+    if not cur then
+      vim.notify("Not in a DevDocs buffer", vim.log.levels.WARN)
+      return
+    end
+    local bm = require("devdocs.bookmarks").add(cur)
+    vim.notify("Bookmarked " .. bm.slug .. "/" .. bm.path, vim.log.levels.INFO)
+  else
+    require("devdocs.bookmarks").pick()
+  end
+end, {
+  bang = true,
+  desc = "Open DevDocs bookmarks (! to bookmark current page)",
+})

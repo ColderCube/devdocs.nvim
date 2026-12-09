@@ -1,4 +1,6 @@
 local code_hl = require("devdocs.render.code")
+local config = require("devdocs.config")
+local tags = require("devdocs.render.tags")
 
 local M = {}
 
@@ -64,13 +66,15 @@ local BLOCK_TAGS = {
 
 local function new_ctx(opts)
   opts = opts or {}
-  return {
+  local ctx = {
     lines = {},
     highlights = {},
     links = {},
     targets = {},
     headings = {},
     code_blocks = {},
+    doc = opts.doc,
+    rendering_functions = opts.rendering_functions or config.get().rendering_functions,
     width = opts.width or 80,
     fontify_code_blocks = opts.fontify_code_blocks ~= false,
     indent = 0,
@@ -83,6 +87,7 @@ local function new_ctx(opts)
     pending_space = false,
     need_blank_line = false,
   }
+  return ctx
 end
 
 local function line_prefix(ctx)
@@ -255,6 +260,14 @@ local function walk(ctx, node)
   end
 
   record_target(ctx, node)
+
+  local custom = tags.resolve(tag, ctx.doc, ctx.rendering_functions)
+  if custom then
+    custom(node, ctx, function(child)
+      walk(ctx, child)
+    end)
+    return
+  end
 
   if tag == "br" then
     if ctx.cur_started then
@@ -621,6 +634,9 @@ end
 
 function M.layout(dom, opts)
   local ctx = new_ctx(opts)
+  ctx.emit_text = function(text)
+    emit_inline_text(ctx, text)
+  end
   walk(ctx, dom)
   flush_line(ctx)
   if #ctx.lines == 0 then
