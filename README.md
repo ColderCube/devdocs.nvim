@@ -90,6 +90,96 @@ require("paq")({
 require("devdocs").setup()
 ```
 
+## Configuration
+
+All options are optional. Below are the defaults passed to `require("devdocs").setup(opts)`:
+
+```lua
+require("devdocs").setup({
+  -- Directory where downloaded docsets, MessagePack indexes, and bookmarks are stored
+  data_dir = vim.fs.joinpath(vim.fn.stdpath("data"), "devdocs"),
+
+  -- DevDocs site and CDN endpoints
+  site_url = "https://devdocs.io",
+  cdn_url = "https://documents.devdocs.io",
+
+  -- Seconds to keep docs.json, indexes, and entry lists cached in memory
+  cache_timeout = 900,
+
+  -- Breadcrumb separator used in the winbar and picker annotations
+  separator = " » ",
+
+  -- Highlight <pre> code blocks using Tree-sitter highlight queries
+  fontify_code_blocks = true,
+
+  -- Picker backend: "auto" | "select" | "snacks" | "fzf-lua" | "telescope"
+  -- "auto" checks snacks.picker -> fzf-lua -> telescope -> vim.ui.select
+  picker = "auto",
+
+  -- Map Neovim filetypes to one or more DevDocs slugs (version prefixes like "python" match "python~3.12")
+  filetype_map = {
+    sh = { "bash" },
+    zsh = { "bash" },
+    typescriptreact = { "typescript", "react" },
+    javascriptreact = { "javascript", "react" },
+    cpp = { "cpp" },
+  },
+
+  -- Custom HTML tag renderers keyed by doc slug, doc.type, or "*" (wildcard)
+  -- Resolution order: user[slug] > user[doc.type] > user["*"] > built-ins
+  rendering_functions = {
+    -- Example:
+    -- ["*"] = {
+    --   mark = function(node, ctx, walk)
+    --     ctx.emit_text("[")
+    --     for _, child in ipairs(node.children or {}) do walk(child) end
+    --     ctx.emit_text("]")
+    --   end,
+    -- },
+  },
+
+  -- Buffer-local keymaps in the viewer buffer (set `keymaps = false` to disable all,
+  -- or set any individual action to `false` to disable just that mapping)
+  keymaps = {
+    follow_link = { "<CR>", "<C-]>" },
+    open_external = "gx",
+    go_back = { "<C-t>", "<BS>" },
+    go_forward = "<S-BS>",
+    next_link = "<Tab>",
+    prev_link = "<S-Tab>",
+    next_section = "]]",
+    prev_section = "[[",
+    next_entry = "]e",
+    prev_entry = "[e",
+    next_page = "]p",
+    prev_page = "[p",
+    first_page = "[P",
+    last_page = "]P",
+    outline = "gO",
+    goto_target = "g.",
+    copy_url = "gy",
+    lookup = "gs",
+    goto_page = "gp",
+    peruse = "gd",
+    close = "q",
+  },
+})
+```
+
+### Per-Buffer Docsets
+
+When running `:DevdocsLookup`, docsets are resolved in this order:
+1. Buffer-local `vim.b.devdocs_current_docs` (a string or list of slugs, e.g. `vim.b.devdocs_current_docs = { "lua~5.4", "vim" }`, or set interactively via `:DevdocsLookup!`).
+2. `filetype_map[vim.bo.filetype]` matched against installed slugs.
+3. Automatic prefix match of `vim.bo.filetype` against installed slugs (e.g. `python` → `python~3.12`).
+4. Fallback to all installed docsets.
+
+### Highlights
+
+The renderer uses standard Neovim markup highlight groups (`@markup.heading.1`..`6`, `@markup.strong`, `@markup.italic`, `@markup.raw`, `@markup.link`, `@markup.quote`, `@markup.strikethrough`) plus:
+
+- `DevdocsCodeBlock` (links to `NormalFloat` by default) — background/face applied to `<pre>` code blocks.
+
 ## Commands
 
 | Command | Description |
