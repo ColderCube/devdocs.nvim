@@ -94,6 +94,39 @@ return x + 1</pre>]],
     end
   end)
 
+  it("preserves clickable <a> links and inline highlights inside <table> cells with exact UTF-8 byte offsets", function()
+    local res = render.render_html([[
+      <table>
+        <tr><td>»</td><td><a href="expected/value">value</a> returns <code>T&amp;</code></td></tr>
+        <tr><td>ok</td><td><a href="../header/expected">&lt;expected&gt;</a></td></tr>
+      </table>
+    ]], { width = 80 })
+
+    T.assert.eq(#res.links, 2, "both links inside table cells must be preserved")
+
+    local l1 = res.links[1]
+    local line1 = res.lines[l1.row + 1]
+    T.assert.eq(l1.href, "expected/value")
+    T.assert.eq(line1:sub(l1.col + 1, l1.end_col), "value")
+
+    local l2 = res.links[2]
+    local line2 = res.lines[l2.row + 1]
+    T.assert.eq(l2.href, "../header/expected")
+    T.assert.eq(line2:sub(l2.col + 1, l2.end_col), "<expected>")
+
+    local has_link_hl = false
+    local has_raw_hl = false
+    for _, h in ipairs(res.highlights) do
+      if h.hl_group == "@markup.link" then
+        has_link_hl = true
+      elseif h.hl_group == "@markup.raw" then
+        has_raw_hl = true
+      end
+    end
+    T.assert.truthy(has_link_hl, "table links must be highlighted with @markup.link")
+    T.assert.truthy(has_raw_hl, "inline <code> inside table cells must be highlighted with @markup.raw")
+  end)
+
   it("renders definition lists <dl>/<dt>/<dd> with bold terms and indented definitions", function()
     local res = render.render_html([[
       <dl>

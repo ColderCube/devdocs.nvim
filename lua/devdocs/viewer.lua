@@ -374,11 +374,27 @@ function M.outline()
 end
 
 function M.copy_url()
-  local cur = M.current_entry()
+  local win = vim.api.nvim_get_current_win()
+  local buf = vim.api.nvim_win_get_buf(win)
+  local state = get_state(buf)
+  local cur = state and state.stack[#state.stack]
   if not cur then
     return
   end
-  local url = path.entry_url(config.get().site_url, cur)
+
+  local url
+  local link = find_link_at_cursor(win, state)
+  if link then
+    if path.is_internal(link.href) then
+      local dest = path.expand(link.href, cur.path)
+      url = string.format("%s/%s/%s", config.get().site_url, cur.doc.slug, dest)
+    else
+      url = link.href
+    end
+  else
+    url = path.entry_url(config.get().site_url, cur)
+  end
+
   vim.fn.setreg('"', url)
   pcall(vim.fn.setreg, "+", url)
   vim.notify("Copied " .. url, vim.log.levels.INFO)

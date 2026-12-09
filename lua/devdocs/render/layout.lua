@@ -410,16 +410,67 @@ local function walk(ctx, node)
     if #ctx.lines > 0 then
       ctx.need_blank_line = true
     end
-    local function extract_text(n, acc)
-      if n.text then
-        table.insert(acc, n.text)
+
+    local function render_cell(cell_node)
+      local sub = new_ctx({
+        width = 100000,
+        doc = ctx.doc,
+        rendering_functions = ctx.rendering_functions,
+        fontify_code_blocks = false,
+      })
+      sub.emit_text = function(t)
+        emit_inline_text(sub, t)
       end
-      for _, c in ipairs(n.children or {}) do
-        if not SUPPRESSED_TAGS[c.tag] then
-          extract_text(c, acc)
+      for _, child in ipairs(cell_node.children or {}) do
+        walk(sub, child)
+      end
+      flush_line(sub)
+
+      -- Flatten any multi-line cell content into a single line while preserving exact byte offsets
+      local parts = {}
+      local row_offset = {}
+      local cur_len = 0
+      for r0, line in ipairs(sub.lines) do
+        local idx0 = r0 - 1
+        local trimmed = vim.trim(line)
+        if trimmed ~= "" then
+          local lead = #(line:match("^(%s*)") or "")
+          if #parts > 0 then
+            table.insert(parts, " ")
+            cur_len = cur_len + 1
+          end
+          row_offset[idx0] = cur_len - lead
+          table.insert(parts, trimmed)
+          cur_len = cur_len + #trimmed
         end
       end
-      return acc
+
+      local text = table.concat(parts)
+      local links = {}
+      for _, l in ipairs(sub.links) do
+        local off = row_offset[l.row]
+        if off then
+          local c1 = math.max(0, l.col + off)
+          local c2 = math.min(#text, l.end_col + off)
+          if c2 > c1 then
+            table.insert(links, { col = c1, end_col = c2, href = l.href })
+          end
+        end
+      end
+
+      local hls = {}
+      for _, h in ipairs(sub.highlights) do
+        local off = row_offset[h.row]
+        if off then
+          local c1 = math.max(0, h.col + off)
+          local c2 = math.min(#text, h.end_col + off)
+          if c2 > c1 then
+            table.insert(hls, { col = c1, end_col = c2, hl_group = h.hl_group, priority = h.priority })
+          end
+        end
+      end
+
+      return { text = text, links = links, highlights = hls, targets = sub.targets }
     end
 
     local rows = {}
@@ -437,8 +488,7 @@ local function walk(ctx, node)
               if cell.tag == "th" then
                 is_header = true
               end
-              local txt = vim.trim(table.concat(extract_text(cell, {}), " "):gsub("%s+", " "))
-              table.insert(cells, txt)
+              table.insert(cells, render_cell(cell))
             end
           end
           if #cells > 0 then
@@ -466,8 +516,9 @@ local function walk(ctx, node)
     end
     for _, r in ipairs(rows) do
       for c = 1, num_cols do
-        local cell = r.cells[c] or ""
-        local w = vim.fn.strdisplaywidth(cell)
+        local cell = r.cells[c]
+        local txt = cell and cell.text or ""
+        local w = vim.fn.strdisplaywidth(txt)
         if w > col_widths[c] then
           col_widths[c] = w
         end
@@ -494,18 +545,45 @@ local function walk(ctx, node)
       local parts = { prefix .. "│" }
       local cur_bytes = #parts[1]
       for c = 1, num_cols do
-        local cell = r.cells[c] or ""
-        local pad = col_widths[c] - vim.fn.strdisplaywidth(cell)
-        local seg = " " .. cell .. string.rep(" ", pad + 1)
-        if r.is_header and #cell > 0 then
+        local cell = r.cells[c]
+        local txt = cell and cell.text or ""
+        local pad = col_widths[c] - vim.fn.strdisplaywidth(txt)
+        local seg = " " .. txt .. string.rep(" ", pad + 1)
+        local text_start = cur_bytes + 1
+
+        if r.is_header and #txt > 0 then
           table.insert(ctx.highlights, {
             row = row0,
-            col = cur_bytes + 1,
-            end_col = cur_bytes + 1 + #cell,
+            col = text_start,
+            end_col = text_start + #txt,
             hl_group = "@markup.strong",
-            priority = 100,
+            priority = 95,
           })
         end
+
+        if cell then
+          for _, l in ipairs(cell.links) do
+            table.insert(ctx.links, {
+              row = row0,
+              col = text_start + l.col,
+              end_col = text_start + l.end_col,
+              href = l.href,
+            })
+          end
+          for _, h in ipairs(cell.highlights) do
+            table.insert(ctx.highlights, {
+              row = row0,
+              col = text_start + h.col,
+              end_col = text_start + h.end_col,
+              hl_group = h.hl_group,
+              priority = h.priority or 100,
+            })
+          end
+          for id in pairs(cell.targets) do
+            ctx.targets[id] = row0 + 1
+          end
+        end
+
         table.insert(parts, seg .. "│")
         cur_bytes = cur_bytes + #seg + #"│"
       end

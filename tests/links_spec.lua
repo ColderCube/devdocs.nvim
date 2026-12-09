@@ -126,6 +126,27 @@ describe("links and #fragment anchors (adversarial)", function()
     T.assert.eq(opened_urls[2], "https://devdocs.io/testdoc/guide/intro")
   end)
 
+  it("yanks the link URL when cursor is on a link, or current page URL otherwise", function()
+    local viewer = require("devdocs.viewer")
+    local store = require("devdocs.store")
+    local doc = store.doc_metadata("testdoc")
+
+    local _, win = viewer.render({ name = "Intro", path = "guide/intro", doc = doc })
+    vim.api.nvim_set_current_win(win)
+
+    -- Cursor on heading (off link) -> yanks current page URL
+    vim.api.nvim_win_set_cursor(win, { 1, 0 })
+    T.assert.eq(viewer.copy_url(), "https://devdocs.io/testdoc/guide/intro")
+
+    -- Cursor on internal link -> yanks resolved target URL
+    viewer.next_link()
+    T.assert.eq(viewer.copy_url(), "https://devdocs.io/testdoc/api/ref#section%20two")
+
+    -- Cursor on external link -> yanks external URL
+    viewer.next_link()
+    T.assert.eq(viewer.copy_url(), "https://example.com")
+  end)
+
   it("handles next_link/prev_link wrap-around and zero-link pages cleanly", function()
     local viewer = require("devdocs.viewer")
     local store = require("devdocs.store")
