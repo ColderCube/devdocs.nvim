@@ -12,6 +12,19 @@ end, {
   desc = "Install a DevDocs documentation set",
 })
 
+vim.api.nvim_create_user_command("DevdocsDelete", function(opts)
+  require("devdocs").delete(opts.args ~= "" and opts.args or nil)
+end, {
+  nargs = "?",
+  desc = "Delete an installed DevDocs documentation set",
+})
+
+vim.api.nvim_create_user_command("DevdocsUpdateAll", function()
+  require("devdocs").update_all()
+end, {
+  desc = "Update all outdated DevDocs documentation sets",
+})
+
 vim.api.nvim_create_user_command("DevdocsLookup", function()
   require("devdocs").lookup()
 end, {

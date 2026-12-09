@@ -8,14 +8,28 @@ local function default_http_get(url)
   return true, res.stdout or ""
 end
 
+local function default_http_get_async(url, cb)
+  vim.system({ "curl", "-fsSL", url }, { text = false }, function(res)
+    vim.schedule(function()
+      if res.code ~= 0 then
+        cb(false, res.stderr or ("curl exited with code " .. tostring(res.code)))
+      else
+        cb(true, res.stdout or "")
+      end
+    end)
+  end)
+end
+
 M.defaults = {
   data_dir = vim.fs.joinpath(vim.fn.stdpath("data"), "devdocs"),
   site_url = "https://devdocs.io",
   cdn_url = "https://documents.devdocs.io",
+  cache_timeout = 900,
   separator = " » ",
   fontify_code_blocks = true,
   window_select = false,
   http_get = default_http_get,
+  http_get_async = nil, -- nil = use default_http_get_async (or wrap custom http_get)
   keymaps = {
     follow_link = { "<CR>", "<C-]>" },
     open_external = "gx",

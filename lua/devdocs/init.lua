@@ -38,6 +38,34 @@ function M.install(slug)
   return doc
 end
 
+function M.delete(slug)
+  if not slug or slug == "" then
+    local docs = store.installed_docs()
+    if #docs == 0 then
+      vim.notify("No DevDocs documents installed.", vim.log.levels.WARN)
+      return
+    end
+    vim.ui.select(docs, {
+      prompt = "Delete DevDocs documentation:",
+      format_item = function(doc)
+        return doc.slug
+      end,
+    }, function(choice)
+      if choice then
+        store.delete(choice.slug)
+        vim.notify(string.format("Document `%s' deleted", choice.slug), vim.log.levels.INFO)
+      end
+    end)
+    return
+  end
+  store.delete(slug)
+  vim.notify(string.format("Document `%s' deleted", slug), vim.log.levels.INFO)
+end
+
+function M.update_all(opts)
+  return store.update_all(opts)
+end
+
 function M.open(slug, page_path, fragment)
   local doc = store.doc_metadata(slug)
   local idx = store.read_index(slug)
