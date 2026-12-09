@@ -182,13 +182,15 @@ describe("viewer navigation, winbar, history, and Neovim keymaps (adversarial)",
 
     local maps = {}
     for _, m in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
-      maps[m.lhs] = true
+      maps[m.lhs] = m
     end
 
     -- Required idiomatic bindings
-    for _, lhs in ipairs({ "<CR>", "<C-]>", "gx", "<C-T>", "<BS>", "<Tab>", "<S-Tab>", "]]", "[[", "]e", "[e", "]p", "[p", "[P", "]P", "gO", "g.", "gy", "gs", "gp", "gd", "q" }) do
+    for _, lhs in ipairs({ "<CR>", "<C-]>", "L", "gx", "<C-T>", "<BS>", "H", "<Tab>", "<S-Tab>", "]]", "[[", "]e", "[e", "]p", "[p", "[P", "]P", "gO", "g.", "gy", "gs", "gp", "gd", "q" }) do
       T.assert.truthy(maps[lhs], "expected buffer keymap: " .. lhs)
     end
+    T.assert.contains(maps["H"].desc, "back")
+    T.assert.contains(maps["L"].desc, "follow link")
 
     -- Adversarial contract: core Vim motions & search MUST NOT be overridden
     for _, forbidden in ipairs({ "h", "j", "k", "l", "w", "b", "e", "n", "N", "/", "y", "v" }) do

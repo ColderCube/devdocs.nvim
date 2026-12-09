@@ -40,9 +40,9 @@ M.defaults = {
     cpp = { "cpp" },
   },
   keymaps = {
-    follow_link = { "<CR>", "<C-]>" },
+    follow_link = { "<CR>", "<C-]>", "L" },
     open_external = "gx",
-    go_back = { "<C-t>", "<BS>" },
+    go_back = { "<C-t>", "<BS>", "H" },
     go_forward = "<S-BS>",
     next_link = "<Tab>",
     prev_link = "<S-Tab>",

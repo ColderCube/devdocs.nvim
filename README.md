@@ -141,9 +141,9 @@ require("devdocs").setup({
   -- Buffer-local keymaps in the viewer buffer (set `keymaps = false` to disable all,
   -- or set any individual action to `false` to disable just that mapping)
   keymaps = {
-    follow_link = { "<CR>", "<C-]>" },
+    follow_link = { "<CR>", "<C-]>", "L" },
     open_external = "gx",
-    go_back = { "<C-t>", "<BS>" },
+    go_back = { "<C-t>", "<BS>", "H" },
     go_forward = "<S-BS>",
     next_link = "<Tab>",
     prev_link = "<S-Tab>",
@@ -197,10 +197,10 @@ The renderer uses standard Neovim markup highlight groups (`@markup.heading.1`..
 
 | Key | Action |
 |---|---|
-| `<CR>` / `<C-]>` | Follow link under cursor |
+| `<CR>` / `<C-]>` / `L` | Follow link under cursor |
 | `gx` | Open link (or current page) in browser |
 | `<Tab>` / `<S-Tab>` | Jump to next / previous link |
-| `<C-t>` / `<BS>` | History back |
+| `<C-t>` / `<BS>` / `H` | History back |
 | `<S-BS>` | History forward |
 | `]]` / `[[` | Next / previous heading |
 | `gO` | Page outline (headings picker) |
