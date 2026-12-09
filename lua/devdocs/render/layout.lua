@@ -1,3 +1,5 @@
+local code_hl = require("devdocs.render.code")
+
 local M = {}
 
 local SUPPRESSED_TAGS = {
@@ -70,6 +72,7 @@ local function new_ctx(opts)
     headings = {},
     code_blocks = {},
     width = opts.width or 80,
+    fontify_code_blocks = opts.fontify_code_blocks ~= false,
     indent = 0,
     quote_depth = 0,
     list_stack = {},
@@ -354,9 +357,171 @@ local function walk(ctx, node)
     return
   end
 
+  if tag == "dl" then
+    flush_line(ctx)
+    if #ctx.lines > 0 then
+      ctx.need_blank_line = true
+    end
+    for _, child in ipairs(node.children or {}) do
+      walk(ctx, child)
+    end
+    flush_line(ctx)
+    ctx.need_blank_line = true
+    return
+  end
+
+  if tag == "dt" then
+    flush_line(ctx)
+    table.insert(ctx.active_hls, "@markup.strong")
+    for _, child in ipairs(node.children or {}) do
+      walk(ctx, child)
+    end
+    table.remove(ctx.active_hls)
+    flush_line(ctx)
+    return
+  end
+
+  if tag == "dd" then
+    flush_line(ctx)
+    ctx.indent = ctx.indent + 2
+    for _, child in ipairs(node.children or {}) do
+      walk(ctx, child)
+    end
+    flush_line(ctx)
+    ctx.indent = math.max(0, ctx.indent - 2)
+    return
+  end
+
+  if tag == "table" then
+    flush_line(ctx)
+    if #ctx.lines > 0 then
+      ctx.need_blank_line = true
+    end
+    local function extract_text(n, acc)
+      if n.text then
+        table.insert(acc, n.text)
+      end
+      for _, c in ipairs(n.children or {}) do
+        if not SUPPRESSED_TAGS[c.tag] then
+          extract_text(c, acc)
+        end
+      end
+      return acc
+    end
+
+    local rows = {}
+    local function collect_rows(n, in_head)
+      for _, c in ipairs(n.children or {}) do
+        if c.tag == "thead" then
+          collect_rows(c, true)
+        elseif c.tag == "tbody" or c.tag == "tfoot" then
+          collect_rows(c, false)
+        elseif c.tag == "tr" then
+          local cells = {}
+          local is_header = in_head
+          for _, cell in ipairs(c.children or {}) do
+            if cell.tag == "th" or cell.tag == "td" then
+              if cell.tag == "th" then
+                is_header = true
+              end
+              local txt = vim.trim(table.concat(extract_text(cell, {}), " "):gsub("%s+", " "))
+              table.insert(cells, txt)
+            end
+          end
+          if #cells > 0 then
+            table.insert(rows, { cells = cells, is_header = is_header })
+          end
+        end
+      end
+    end
+    collect_rows(node, false)
+
+    if #rows == 0 then
+      return
+    end
+
+    local num_cols = 0
+    for _, r in ipairs(rows) do
+      if #r.cells > num_cols then
+        num_cols = #r.cells
+      end
+    end
+
+    local col_widths = {}
+    for c = 1, num_cols do
+      col_widths[c] = 1
+    end
+    for _, r in ipairs(rows) do
+      for c = 1, num_cols do
+        local cell = r.cells[c] or ""
+        local w = vim.fn.strdisplaywidth(cell)
+        if w > col_widths[c] then
+          col_widths[c] = w
+        end
+      end
+    end
+
+    if ctx.need_blank_line and #ctx.lines > 0 and ctx.lines[#ctx.lines] ~= "" then
+      table.insert(ctx.lines, "")
+    end
+    ctx.need_blank_line = false
+    local prefix = line_prefix(ctx)
+
+    local function border(left, mid, right)
+      local segs = {}
+      for c = 1, num_cols do
+        table.insert(segs, string.rep("─", col_widths[c] + 2))
+      end
+      return prefix .. left .. table.concat(segs, mid) .. right
+    end
+
+    table.insert(ctx.lines, border("┌", "┬", "┐"))
+    for idx, r in ipairs(rows) do
+      local row0 = #ctx.lines
+      local parts = { prefix .. "│" }
+      local cur_bytes = #parts[1]
+      for c = 1, num_cols do
+        local cell = r.cells[c] or ""
+        local pad = col_widths[c] - vim.fn.strdisplaywidth(cell)
+        local seg = " " .. cell .. string.rep(" ", pad + 1)
+        if r.is_header and #cell > 0 then
+          table.insert(ctx.highlights, {
+            row = row0,
+            col = cur_bytes + 1,
+            end_col = cur_bytes + 1 + #cell,
+            hl_group = "@markup.strong",
+            priority = 100,
+          })
+        end
+        table.insert(parts, seg .. "│")
+        cur_bytes = cur_bytes + #seg + #"│"
+      end
+      table.insert(ctx.lines, table.concat(parts))
+      if r.is_header and idx < #rows then
+        table.insert(ctx.lines, border("├", "┼", "┤"))
+      end
+    end
+    table.insert(ctx.lines, border("└", "┴", "┘"))
+    ctx.need_blank_line = true
+    return
+  end
+
   if tag == "pre" then
     flush_line(ctx)
     ctx.need_blank_line = #ctx.lines > 0
+    local lang = node.attrs and node.attrs["data-language"]
+    if not lang then
+      for _, c in ipairs(node.children or {}) do
+        if c.tag == "code" and c.attrs then
+          lang = c.attrs["data-language"]
+          if not lang and c.attrs.class then
+            lang = c.attrs.class:match("language%-([%w_%-%+]+)") or c.attrs.class:match("lang%-([%w_%-%+]+)")
+          end
+          break
+        end
+      end
+    end
+
     local function collect_raw(n, acc)
       if n.text then
         table.insert(acc, n.text)
@@ -373,9 +538,36 @@ local function walk(ctx, node)
     end
     ctx.need_blank_line = false
     local prefix = line_prefix(ctx)
-    for line in (raw .. "\n"):gmatch("(.-)\n") do
-      table.insert(ctx.lines, prefix .. line)
+    local start_row = #ctx.lines
+    local code_lines = vim.split(raw, "\n", { plain = true })
+    for i, line in ipairs(code_lines) do
+      local full = prefix .. line
+      table.insert(ctx.lines, full)
+      if #full > 0 then
+        table.insert(ctx.highlights, {
+          row = start_row + i - 1,
+          col = 0,
+          end_col = #full,
+          hl_group = "DevdocsCodeBlock",
+          priority = 80,
+        })
+      end
     end
+
+    table.insert(ctx.code_blocks, {
+      start_row = start_row,
+      end_row = start_row + #code_lines - 1,
+      lang = code_hl.normalize_lang(lang),
+      text = raw,
+    })
+
+    if ctx.fontify_code_blocks and lang and raw ~= "" then
+      local ts_hls = code_hl.highlight(raw, lang, start_row, #prefix)
+      for _, h in ipairs(ts_hls) do
+        table.insert(ctx.highlights, h)
+      end
+    end
+
     ctx.need_blank_line = true
     return
   end

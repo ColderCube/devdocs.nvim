@@ -13,6 +13,7 @@ M.defaults = {
   site_url = "https://devdocs.io",
   cdn_url = "https://documents.devdocs.io",
   separator = " » ",
+  fontify_code_blocks = true,
   http_get = default_http_get,
 }
 

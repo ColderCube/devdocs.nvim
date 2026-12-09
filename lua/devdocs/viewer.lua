@@ -88,7 +88,11 @@ function M.render(entry, opts)
   end
 
   local width = math.min(100, math.max(40, vim.api.nvim_win_get_width(win) - 2))
-  local result = render.render_html_to_buf(buf, html, { width = width, doc = entry.doc })
+  local result = render.render_html_to_buf(buf, html, {
+    width = width,
+    doc = entry.doc,
+    fontify_code_blocks = config.get().fontify_code_blocks,
+  })
 
   state.links = result.links or {}
   state.targets = result.targets or {}
